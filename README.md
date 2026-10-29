@@ -1,37 +1,111 @@
-# Meteo Udine — progetto Android
+<p align="center">
+  <img src="docs/banners/hero.svg" alt="meteo·udine — Android weather widget in the triplet·design style" width="100%" />
+</p>
 
-App Android nativa (Kotlin) con widget ridimensionabile per schermata Home. Design scuro/turchese ispirato agli esempi allegati.
+<p align="center">
+  <img src="docs/banners/badges.svg" alt="triplet·design · android 8+ · kotlin 2.0 · open-meteo · offline cache · widget 1–5 rows" />
+</p>
 
-## Funzioni incluse
+A native Android app (Kotlin) with a **resizable home-screen widget**: hour-by-hour weather with a temperature curve, daily forecast, air quality, waves at the nearest sea and the snow line. It keeps working offline from its last cache and refreshes itself every hour. The app's interface is in Italian; it starts on Udine and works for any city.
 
-- Località iniziale **Udine**; città e coordinate modificabili, con ricerca delle coordinate per nome.
-- Previsioni orarie (temperatura, icona, probabilità di pioggia e vento) e giornaliere (min/max, icona e vento).
-- Temperatura percepita, pioggia, nuvole, umidità, pressione, direzione/velocità del vento, AQI europeo con pallino colorato, onde, neve al suolo, quota neve modellistica ed elevazione.
-- Freccia del vento rivolta verso la direzione in cui soffia: vento proveniente da nord → freccia verso sud.
-- Cache locale dell'ultima risposta valida. Il widget e l'app continuano a mostrare quei dati offline, con orario dell'ultimo aggiornamento.
-- Aggiornamento manuale dal tasto ↻ e aggiornamento automatico pianificato con WorkManager (una volta all'ora di default; Android può differirlo per risparmio energetico).
-- Widget ridimensionabile verticalmente e orizzontalmente, con modalità compatta in un'altezza e modalità più completa aumentando lo spazio. Sono presenti i pulsanti aggiorna e impostazioni.
-- Impostazioni: dati visibili tramite spunte, località, punto marino, tema, icone emoji/minimaliste, unità °C/°F, m/s/km/h, hPa/mmHg e dimensione dei caratteri.
+The UI follows **triplet·design** ([`henrytriplette/antigrav-style`](https://github.com/henrytriplette/antigrav-style)): a pure black (or white) ground, flat panels separated by 1px hairlines over a 22px dot grid, a single red accent, monospace text, and the **Doto** dot-matrix face for numeric read-outs.
 
-## Servizi dati
+<img src="docs/banners/section-screenshots.svg" alt="// SCREENSHOTS" width="100%" />
 
-L'app usa Open-Meteo senza una chiave API personale: Forecast API, Air Quality API, Marine API e Geocoding API. Le onde sono stimate per il punto marino impostato (default: costa di Grado); se si cambia città lontano dall'Adriatico, conviene cambiare anche latitudine/longitudine del punto marino nelle impostazioni. Le previsioni marine sono modellistiche e la precisione vicino alla costa è limitata; non usare il dato per navigazione. L'altezza neve e la quota neve sono stime modellistiche, non misure locali garantite.
+<p align="center">
+  <img src="docs/screenshots/widget-2-rows.png" alt="2-row widget: header, data line, hours with temperature curve" width="620" />
+  <br /><sub>2-row widget — data line, hours with the red temperature curve, current hour in red</sub>
+</p>
 
-Open-Meteo richiede attribuzione e usa licenza CC BY 4.0; l'accesso gratuito è destinato a usi non commerciali. Riferimenti: https://open-meteo.com/en/docs ; https://open-meteo.com/en/docs/air-quality-api ; https://open-meteo.com/en/docs/marine-weather-api ; licenza: https://creativecommons.org/licenses/by/4.0/ .
+<p align="center">
+  <img src="docs/screenshots/app-now.png" alt="App: current conditions and next hours" width="260" />
+  &nbsp;
+  <img src="docs/screenshots/app-details.png" alt="App: details with Doto read-outs" width="260" />
+  &nbsp;
+  <img src="docs/screenshots/settings.png" alt="Settings: visibility and order of the details" width="260" />
+  <br /><sub>App — now and next hours · details · settings</sub>
+</p>
 
-## Come ottenere l'APK
+<img src="docs/banners/section-features.svg" alt="// FEATURES" width="100%" />
 
-**In questa sessione non è stato possibile generare un APK installabile**: l'ambiente di lavoro non contiene Android SDK/Build Tools né Gradle e la rete del container non consente di scaricarli. Per evitare di consegnare un file APK fittizio o non installabile, il pacchetto fornito contiene il progetto sorgente Android completo.
+### Data
 
-Per creare l'APK con Android Studio:
+- **Hourly**: temperature (with a curve), chance of rain, day/night icon, wind with an arrow.
+- **Daily**: min/max, rain (chance and mm), dominant wind.
+- **Details**: feels-like temperature, rain, clouds, humidity, pressure, wind, European AQI, waves, snow line, elevation, UV index (with today's peak), dew point.
+- **Wind arrows** point where the wind is going: a northerly wind → arrow pointing south (16 directions).
+- **AQI and UV** carry a status dot: green (good/low), amber (moderate), red (high).
+- **Waves at the nearest sea**: the sea point is found automatically for each city (for Udine: the Adriatic, ~40 km south); if there is no sea within 200 km, the value is hidden.
+- **Snow line** is the forecast snowfall altitude, falling back to the freezing level.
 
-1. Installa Android Studio e un JDK 17 o successivo, poi apri la cartella `MeteoUdine` come progetto.
-2. Consenti a Gradle di sincronizzare/scaricare il plugin Android e le dipendenze. Installa Android SDK Platform 35 e Android Build-Tools suggeriti dall'IDE.
-3. Seleziona **Build → Build Bundle(s) / APK(s) → Build APK(s)**.
-4. L'APK debug sarà in `app/build/outputs/apk/debug/app-debug.apk`. Copialo sul telefono Android e aprilo per installarlo; se richiesto, autorizza l'installazione dalla sorgente usata.
+### Widget
 
-In alternativa, da un ambiente configurato con Gradle e Android SDK: esegui `gradle assembleDebug` nella cartella principale del progetto. Il progetto include anche `.github/workflows/android-apk.yml`: dopo averlo caricato in un repository GitHub, avvia il workflow **Build Android APK** nella scheda Actions e scarica l’artefatto `MeteoUdine-debug-apk`.
+The widget reads the height the launcher gives it and shows more as you make it taller:
 
-## Note sul widget
+| Height | Content |
+| --- | --- |
+| 1 row | header and data line (current temperature + values) |
+| 2 rows | + hours with temperature curve and rain |
+| 3 rows | detail tiles (1 row) + hours with wind |
+| 4 rows | detail tiles (2 rows) + hours with wind |
+| 5+ rows | + next days |
 
-Aggiungi “Meteo Udine” dalla schermata dei widget Android. I lanciatori gestiscono in modo diverso le altezze delle celle: per una riga abilita “Forza widget compatto” nelle impostazioni, oppure ridimensiona il widget direttamente dalla Home. La modalità più alta mostra più dettagli; alcune informazioni vengono ridotte automaticamente per adattarsi alle dimensioni disponibili.
+Sections also stretch to fill the available height, so a launcher that reports the wrong size never leaves an empty block. The **↻** (refresh now, about 1–2 s) and **⚙** (settings) buttons are always visible.
+
+### Refresh and cache
+
+- Hourly refresh through WorkManager, plus an hourly widget wake-up that downloads directly when the data is more than 50 minutes old (useful where the system holds back background jobs).
+- The last good response is saved to a file: the widget and the app keep showing the weather without a network, with the time of the last update. That time turns **red** when the data is more than 2 hours old; without a network, ↻ shows `OFFLINE`.
+- On **Xiaomi / HyperOS** phones, turn on both «consenti aggiornamenti in background» (allow background updates) and «avvio automatico» (autostart) in ⚙, or the system blocks the hourly refresh.
+
+### Settings
+
+Location (search by name or GPS), automatic or manual sea point, every value can be switched on or off and reordered, hour step and number of hours, number of values in the widget, theme (dark, light, follow the system), monochrome or colour icons, units (°C/°F, m/s / km/h, hPa/mmHg) and font size.
+
+<img src="docs/banners/section-build.svg" alt="// BUILD AND INSTALL" width="100%" />
+
+### Requirements
+
+- Android Studio (or JDK 17+ and Android SDK Platform 35).
+- A phone running Android 8.0 or later.
+
+### Build the APK
+
+From the command line, in the project folder (on Windows, using the JDK bundled with Android Studio):
+
+```bash
+JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" ./gradlew.bat assembleDebug
+```
+
+On macOS/Linux, `./gradlew assembleDebug` is enough. The APK ends up in `app/build/outputs/apk/debug/app-debug.apk`.
+
+Or in Android Studio: **Build → Build Bundle(s) / APK(s) → Build APK(s)**. The repository also includes the `.github/workflows/android-apk.yml` workflow (**Build Android APK** in the Actions tab), which publishes the `MeteoUdine-debug-apk` artifact.
+
+### Install
+
+Copy the APK to the phone and open it, or, with the phone connected over USB debugging:
+
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Then add **Meteo Udine** from the widget list and resize it with the launcher's handles.
+
+### Project layout
+
+| File | Role |
+| --- | --- |
+| `WeatherRepository.kt` | Open-Meteo calls, nearest-sea search, file cache |
+| `WeatherMetrics.kt` | detail values shared by the app and the widget (order, units, status colours) |
+| `WeatherWidgetProvider.kt` | widget: heights, tiles, temperature curve, direct refresh |
+| `Readout.kt` | Doto read-outs drawn as images (launchers can't load an app's fonts) |
+| `Ui.kt` | triplet·design tokens (colours, radii, dot grid, fonts) |
+| `WeatherIcons.kt` + `res/drawable/wx_* mx_*` | line icons for weather, details and wind arrows |
+| `WeatherActivity.kt`, `SettingsActivity.kt` | main screen and settings |
+| `WeatherRefreshWorker.kt` | hourly background refresh |
+
+### Data and licences
+
+- Weather data: [Open-Meteo](https://open-meteo.com/) — Forecast, Air Quality, Marine and Geocoding APIs, no key needed, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); free use is for non-commercial purposes. Waves, snow line and AQI are model estimates: don't rely on them for navigation or mountain safety.
+- Style: [triplet·design](https://github.com/henrytriplette/antigrav-style).
+- **Doto** font © 2024 The Doto Project Authors ([oliverlalan/Doto](https://github.com/oliverlalan/Doto)), SIL Open Font License 1.1 — licence text in `app/src/main/assets/licenses/Doto-OFL.txt`.

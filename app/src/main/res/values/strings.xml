@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Meteo Udine</string>
+    <string name="widget_description">Meteo attuale, previsioni e dati personalizzabili con cache offline</string>
+</resources>

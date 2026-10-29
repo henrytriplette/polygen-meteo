@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="56" viewBox="0 0 1280 56" role="img" aria-label="FEATURES">
+<style>.mono { font-family: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, Consolas, monospace; }</style>
+<rect width="1280" height="56" fill="#000000"/>
+<text x="0" y="30" class="mono" font-size="18" font-weight="700" fill="#f4f4f4" letter-spacing="3.5"><tspan fill="#ff2b32">//</tspan> FEATURES</text>
+<rect x="0" y="48" width="1280" height="1.5" fill="#232323"/>
+</svg>
