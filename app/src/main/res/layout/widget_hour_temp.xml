@@ -1,0 +1,8 @@
+<!-- Doto temperature above the curve, drawn as a bitmap (see Readout); one per hour column. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/hour_temp"
+    android:layout_width="0dp"
+    android:layout_height="17dp"
+    android:layout_weight="1"
+    android:scaleType="fitCenter"
+    android:contentDescription="@null" />
