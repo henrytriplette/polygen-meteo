@@ -2,6 +2,7 @@ package it.meteoudine.app
 
 import android.Manifest
 import android.app.Activity
+import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -136,6 +137,10 @@ class SettingsActivity : Activity() {
         form.addView(fontSeek, fullParams())
 
         form.addView(section("WIDGET E AGGIORNAMENTI", accent))
+        val widgets = AppWidgetManager.getInstance(this)
+        if (widgets.isRequestPinAppWidgetSupported) {
+            form.addView(pillButton("aggiungi widget alla home") { pinWidget(widgets) }, fullParams())
+        }
         addSpinner(form, "refresh_hours", "Aggiornamento automatico", listOf("Ogni ora", "Ogni 2 ore", "Ogni 3 ore", "Ogni 6 ore"), when (WeatherPrefs.refreshHours(this)) { 2 -> 1; 3 -> 2; else -> if (WeatherPrefs.refreshHours(this) >= 6) 3 else 0 }, fg)
         val compact = CheckBox(this).apply {
             text = "Widget compatto: solo intestazione e riga dati"; textSize = 13f; typeface = Ui.mono; setTextColor(fg); isChecked = WeatherPrefs.forceCompact(this@SettingsActivity)
@@ -257,6 +262,13 @@ class SettingsActivity : Activity() {
         setOnClickListener { action() }
     }
 
+    /** Asks the launcher to place the widget; it shows its own confirmation. */
+    private fun pinWidget(widgets: AppWidgetManager) {
+        if (!widgets.requestPinAppWidget(ComponentName(this, WeatherWidgetProvider::class.java), null, null)) {
+            Toast.makeText(this, "Il launcher non permette di aggiungere widget da qui", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun askIgnoreBatteryOptimizations() {
         val power = getSystemService(PowerManager::class.java)
         if (power.isIgnoringBatteryOptimizations(packageName)) {
@@ -343,7 +355,13 @@ class SettingsActivity : Activity() {
             background = Ui.panel(this@SettingsActivity, t.panel2, Ui.RADIUS_SM)
             setPadding(dp(4), dp(2), dp(4), dp(2))
         }
-        spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, options)
+        spinner.setPopupBackgroundDrawable(Ui.panel(this, t.panel2, Ui.RADIUS_SM))
+        // Mono, like the rest of the screen: the stock spinner rows use the system font.
+        spinner.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, options) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup) = mono(super.getView(position, convertView, parent))
+            override fun getDropDownView(position: Int, convertView: View?, parent: android.view.ViewGroup) = mono(super.getDropDownView(position, convertView, parent))
+            private fun mono(view: View) = view.apply { (this as TextView).apply { typeface = Ui.mono; textSize = 14f; setTextColor(t.text) } }
+        }
         spinner.setSelection(selected.coerceIn(options.indices))
         spinners[key] = spinner
         parent.addView(spinner, fullParams())

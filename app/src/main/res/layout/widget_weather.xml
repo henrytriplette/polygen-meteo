@@ -1,10 +1,12 @@
 <!-- Sections are switched on by the height the launcher reports (2, 3, 4+ rows); the weighted
-     sections still stretch to fill, so a wrong report never leaves an empty block. -->
+     sections still stretch to fill, so a wrong report never leaves an empty block. Hours and days
+     share the leftover height 1.7 : 1, roughly what each needs. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
+    android:gravity="center_vertical"
     android:paddingStart="14dp"
     android:paddingEnd="8dp"
     android:paddingTop="6dp"
@@ -29,7 +31,7 @@
 
     <FrameLayout android:id="@+id/widget_divider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="2dp" android:layout_marginBottom="4dp" android:layout_marginEnd="6dp" android:background="#232323" />
 
-    <LinearLayout android:id="@+id/widget_hours" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="center_vertical" android:paddingEnd="6dp">
+    <LinearLayout android:id="@+id/widget_hours" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1.7" android:orientation="vertical" android:gravity="center_vertical" android:paddingEnd="6dp">
         <LinearLayout android:id="@+id/widget_hour_temps" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" />
         <ImageView android:id="@+id/widget_curve" android:layout_width="match_parent" android:layout_height="14dp" android:scaleType="fitXY" android:contentDescription="Andamento della temperatura" />
         <LinearLayout android:id="@+id/widget_hour_items" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" />

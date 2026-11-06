@@ -117,12 +117,16 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             manager.updateAppWidget(id, build(context, WeatherRepository.cached(context), status, width.toFloat(), height.toFloat()))
         }
 
-        /** Home-screen rows from the height; cells are about 72 dp apart (57, 129, 201, 273, 345 dp). */
+        /**
+         * Layout tier from the height the content needs, not from launcher rows: cells are ~72 dp
+         * apart on HyperOS (57, 129, 201, 273, 345 dp) but ~110 dp on the Pixel launcher (103, 224, 336 dp).
+         * 1 = data line, 2 = + hours, 3 = one tile row + hours, 4 = two tile rows + hours, 5 = + days.
+         */
         private fun rowsFor(heightDp: Float) = when {
-            heightDp < 93 -> 1
-            heightDp < 165 -> 2
-            heightDp < 237 -> 3
-            heightDp < 309 -> 4
+            heightDp < 125 -> 1
+            heightDp < 190 -> 2
+            heightDp < 255 -> 3
+            heightDp < 325 -> 4
             else -> 5
         }
 

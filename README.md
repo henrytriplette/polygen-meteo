@@ -13,8 +13,18 @@ The UI follows **triplet·design** ([`henrytriplette/antigrav-style`](https://gi
 <img src="docs/banners/section-screenshots.svg" alt="// SCREENSHOTS" width="100%" />
 
 <p align="center">
-  <img src="docs/screenshots/widget-2-rows.png" alt="2-row widget: header, data line, hours with temperature curve" width="620" />
-  <br /><sub>2-row widget — data line, hours with the red temperature curve, current hour in red</sub>
+  <img src="docs/screenshots/widget-1-row.png" alt="Smallest widget: header and data line" width="560" />
+  <br /><sub>Smallest size — header and data line</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/widget-2-rows.png" alt="Default 4×2 widget: detail tiles and hours with the temperature curve" width="560" />
+  <br /><sub>Default 4×2 size on the Pixel launcher — detail tiles, hours with the red temperature curve, current hour in red</sub>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/widget-3-rows.png" alt="Tall widget: two rows of tiles, hours and next days" width="560" />
+  <br /><sub>Tall — two rows of tiles, hours and the next five days</sub>
 </p>
 
 <p align="center">
@@ -40,15 +50,15 @@ The UI follows **triplet·design** ([`henrytriplette/antigrav-style`](https://gi
 
 ### Widget
 
-The widget reads the height the launcher gives it and shows more as you make it taller:
+Add it from the launcher's widget list, or with **«aggiungi widget alla home»** in ⚙ (the launcher asks for confirmation). It starts at 4×2 and shows more as you make it taller. The layout is chosen by the height the launcher reports, so the same widget adapts to launchers with short rows (HyperOS, ~72 dp) and tall rows (Pixel, ~110 dp):
 
 | Height | Content |
 | --- | --- |
-| 1 row | header and data line (current temperature + values) |
-| 2 rows | + hours with temperature curve and rain |
-| 3 rows | detail tiles (1 row) + hours with wind |
-| 4 rows | detail tiles (2 rows) + hours with wind |
-| 5+ rows | + next days |
+| under 125 dp | header and data line (current temperature + values) |
+| 125–190 dp | + hours with temperature curve and rain |
+| 190–255 dp | detail tiles (1 row) + hours with wind |
+| 255–325 dp | detail tiles (2 rows) + hours with wind |
+| 325 dp and up | + next five days |
 
 Sections also stretch to fill the available height, so a launcher that reports the wrong size never leaves an empty block. The **↻** (refresh now, about 1–2 s) and **⚙** (settings) buttons are always visible.
 
@@ -89,7 +99,9 @@ Copy the APK to the phone and open it, or, with the phone connected over USB deb
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Then add **Meteo Udine** from the widget list and resize it with the launcher's handles.
+Then add **Meteo Udine** from the widget list (or from ⚙ → «aggiungi widget alla home») and resize it with the launcher's handles.
+
+The screenshots above were taken on an Android 16 emulator (Pixel launcher, API 36); the app was also tested on a Xiaomi phone with HyperOS.
 
 ### Project layout
 
