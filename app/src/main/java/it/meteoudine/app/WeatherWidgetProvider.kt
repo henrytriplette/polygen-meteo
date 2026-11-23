@@ -99,6 +99,11 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         private const val TILES_PER_ROW = 5
         // Root paddings plus the sections' end padding, so the curve spans exactly the hour columns.
         private const val HORIZONTAL_PADDING_DP = 28f
+        private const val CURVE_HEIGHT_DP = 14f
+        // Data-line chip: 14 dp icon, 3 dp after it, 6 dp gap before the next chip.
+        private const val CHIP_ICON_DP = 23f
+        // Height of the current-temperature read-out on the data line.
+        private const val MAIN_VALUE_DP = 24f
 
         private const val STALE_AFTER_MS = 2 * 60 * 60 * 1000L
 
@@ -169,7 +174,9 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             views.removeAllViews(R.id.widget_grid)
             if (data == null) {
                 views.setTextViewText(R.id.widget_updated, when (status) { WidgetStatus.REFRESHING -> "AGGIORNO…"; WidgetStatus.OFFLINE -> "OFFLINE"; else -> "" })
-                views.addView(R.id.widget_chips, chip(context, R.layout.widget_chip, "Nessun dato · tocca ⟳ per scaricare", p.fg))
+                views.addView(R.id.widget_chips, chip(context, R.layout.widget_chip, "Nessun dato · tocca ⟳ per scaricare", p.fg).apply {
+                    setTextViewTextSize(R.id.chip_text, TypedValue.COMPLEX_UNIT_SP, 12f * m)
+                })
                 listOf(R.id.widget_grid, R.id.widget_divider, R.id.widget_hours, R.id.widget_day_items).forEach { views.setViewVisibility(it, View.GONE) }
                 return views
             }
@@ -191,7 +198,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_grid, View.GONE)
                 views.setViewVisibility(R.id.widget_divider, View.GONE)
                 views.setViewVisibility(R.id.widget_chips, View.VISIBLE)
-                populateChips(context, views, data, forecast, p, m)
+                populateChips(context, views, data, forecast, widthDp, p, m)
             } else {
                 views.setViewVisibility(R.id.widget_chips, View.GONE)
                 views.setViewVisibility(R.id.widget_grid, View.VISIBLE)
@@ -199,25 +206,60 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                 populateTiles(context, views, data, forecast, if (rows == 3) 1 else 2, p, m)
             }
             val showHours = rows >= 2 && WeatherPrefs.show(context, "hourly")
-            populateHours(context, views, if (showHours) forecast.optJSONObject("hourly") else null, forecast.optString("timezone", ""),
-                showWind = rows >= 3, curveWidthDp = widthDp - HORIZONTAL_PADDING_DP, p = p, m = m)
             val showDays = rows >= 5 && WeatherPrefs.show(context, "daily")
+            populateHours(context, views, if (showHours) forecast.optJSONObject("hourly") else null, forecast.optString("timezone", ""),
+                showWind = rows >= 3, curveWidthDp = widthDp - HORIZONTAL_PADDING_DP,
+                curveHeightDp = curveHeightFor(heightDp, rows, showDays, m), p = p, m = m)
             populateDays(context, views, if (showDays) forecast.optJSONObject("daily") else null, p, m)
             return views
         }
 
-        /** Data line: current icon and temperature, then the first values of the user's detail list. */
-        private fun populateChips(context: Context, views: RemoteViews, data: JSONObject, forecast: JSONObject, p: Palette, m: Float) {
+        /**
+         * The curve takes most of the height the sections don't need, so a tall widget has no empty
+         * bands. Section heights were measured on the phone (dp at font size 15); 30% of the spare
+         * height stays unclaimed in case the launcher reports more height than it gives.
+         */
+        private fun curveHeightFor(heightDp: Float, rows: Int, showDays: Boolean, m: Float): Float {
+            val content = 42f + when {
+                rows <= 2 -> 22f * m + 32f * m
+                else -> (if (rows == 3) 1 else 2) * 32f * m + 7f + 42f * m
+            } + (if (showDays) 38f * m else 0f)
+            return (CURVE_HEIGHT_DP + 0.7f * (heightDp - content)).coerceIn(CURVE_HEIGHT_DP, 52f)
+        }
+
+        /**
+         * Data line: current icon and temperature, then the first values of the user's detail list.
+         * Chips wrap their content and share the leftover width as even gaps. All values use one
+         * text size, the largest at which the whole line fits; when that would fall below the
+         * readable minimum, the last values are left out instead.
+         */
+        private fun populateChips(context: Context, views: RemoteViews, data: JSONObject, forecast: JSONObject, widthDp: Float, p: Palette, m: Float) {
+            var availableDp = widthDp - HORIZONTAL_PADDING_DP
             if (WeatherPrefs.show(context, "current")) {
                 val current = forecast.optJSONObject("current") ?: JSONObject()
                 val main = RemoteViews(context.packageName, R.layout.widget_chip_main)
-                main.setImageViewBitmap(R.id.chip_value, Readout.bitmap(context, temperature(context, current.optDouble("temperature_2m", Double.NaN)), 22f * m, p.fg))
+                val readout = Readout.bitmap(context, temperature(context, current.optDouble("temperature_2m", Double.NaN)), 22f * m, p.fg)
+                main.setImageViewBitmap(R.id.chip_value, readout)
                 setWeatherIcon(context, main, R.id.chip_icon, current.optInt("weather_code", 0), current.optInt("is_day", 1) == 1, p)
                 views.addView(R.id.widget_chips, main)
+                // Icon and gap, plus the read-out scaled to its 24 dp height.
+                availableDp -= 30f + MAIN_VALUE_DP * readout.width / readout.height
             }
             if (!WeatherPrefs.show(context, "metrics")) return
-            WeatherMetrics.build(context, data).take(WeatherPrefs.widgetLineCount(context)).forEach { metric ->
+            val maxSp = minOf(11f * m, 15f)
+            val minSp = maxOf(9f, 8f * m)
+            var metrics = WeatherMetrics.build(context, data).take(WeatherPrefs.widgetLineCount(context))
+            var textSp = maxSp
+            while (metrics.isNotEmpty()) {
+                // A monospace glyph is 0.6 em wide; a little extra covers rounding.
+                val chars = metrics.sumOf { metricValue(it).length }
+                textSp = minOf(maxSp, (availableDp - metrics.size * CHIP_ICON_DP) / (0.62f * chars))
+                if (textSp >= minSp || metrics.size <= 2) break
+                metrics = metrics.dropLast(1)
+            }
+            metrics.forEach { metric ->
                 val item = chip(context, R.layout.widget_chip, metricValue(metric), p.fg)
+                item.setTextViewTextSize(R.id.chip_text, TypedValue.COMPLEX_UNIT_SP, textSp.coerceAtLeast(minSp))
                 item.setImageViewResource(R.id.chip_icon, metric.icon)
                 // AQI and UV colour their icon by category.
                 item.setInt(R.id.chip_icon, "setColorFilter", metric.color ?: p.secondary)
@@ -279,7 +321,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         private fun metricValue(metric: WeatherMetrics.Metric) =
             if (metric.key == "winddir") metric.value.substringBeforeLast(" ") else metric.value
 
-        private fun populateHours(context: Context, views: RemoteViews, h: JSONObject?, timezone: String, showWind: Boolean, curveWidthDp: Float, p: Palette, m: Float) {
+        private fun populateHours(context: Context, views: RemoteViews, h: JSONObject?, timezone: String, showWind: Boolean, curveWidthDp: Float, curveHeightDp: Float, p: Palette, m: Float) {
             views.removeAllViews(R.id.widget_hour_temps)
             views.removeAllViews(R.id.widget_hour_items)
             val times = h?.optJSONArray("time")
@@ -328,7 +370,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
 
             if (WeatherPrefs.show(context, "curve") && temps.count { it.isFinite() } >= 2) {
                 views.setViewVisibility(R.id.widget_curve, View.VISIBLE)
-                views.setImageViewBitmap(R.id.widget_curve, curveBitmap(context, temps, curveWidthDp, p.accent))
+                views.setImageViewBitmap(R.id.widget_curve, curveBitmap(context, temps, curveWidthDp, curveHeightDp, p.accent))
             } else {
                 views.setViewVisibility(R.id.widget_curve, View.GONE)
             }
@@ -336,12 +378,13 @@ class WeatherWidgetProvider : AppWidgetProvider() {
 
         /**
          * Smooth line through the temperatures, one point at the centre of each hour column,
-         * scaled to the day's range. Drawn at the column area's width so fitXY barely stretches it.
+         * scaled to the day's range. Drawn at the column area's width so fitXY barely stretches it;
+         * the view wraps the bitmap's height, so [heightDp] is the curve's height on screen.
          */
-        private fun curveBitmap(context: Context, temps: List<Double>, widthDp: Float, color: Int): Bitmap {
+        private fun curveBitmap(context: Context, temps: List<Double>, widthDp: Float, heightDp: Float, color: Int): Bitmap {
             val density = context.resources.displayMetrics.density
             val w = (widthDp * density).roundToInt().coerceIn(100, 2000)
-            val h = (14 * density).roundToInt()
+            val h = (heightDp * density).roundToInt()
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             val finite = temps.filter { it.isFinite() }
             val lo = finite.min()
