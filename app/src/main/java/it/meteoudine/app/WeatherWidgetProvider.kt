@@ -100,6 +100,8 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         // Root paddings plus the sections' end padding, so the curve spans exactly the hour columns.
         private const val HORIZONTAL_PADDING_DP = 28f
         private const val CURVE_HEIGHT_DP = 14f
+        // Line height of a monospace text without font padding, in ems.
+        private const val TEXT_LINE = 1.17f
         // Data-line chip: 14 dp icon, 3 dp after it, 6 dp gap before the next chip.
         private const val CHIP_ICON_DP = 23f
         // Height of the current-temperature read-out on the data line.
@@ -209,22 +211,40 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             val showDays = rows >= 5 && WeatherPrefs.show(context, "daily")
             populateHours(context, views, if (showHours) forecast.optJSONObject("hourly") else null, forecast.optString("timezone", ""),
                 showWind = rows >= 3, curveWidthDp = widthDp - HORIZONTAL_PADDING_DP,
-                curveHeightDp = curveHeightFor(heightDp, rows, showDays, m), p = p, m = m)
+                curveHeightDp = curveHeightFor(context, heightDp, rows, showDays, m), p = p, m = m)
             populateDays(context, views, if (showDays) forecast.optJSONObject("daily") else null, p, m)
             return views
         }
 
         /**
          * The curve takes most of the height the sections don't need, so a tall widget has no empty
-         * bands. Section heights were measured on the phone (dp at font size 15); 30% of the spare
-         * height stays unclaimed in case the launcher reports more height than it gives.
+         * bands. Section heights follow the item layouts (fixed dp plus text lines); half of the
+         * spare height stays unclaimed so a small misestimate never clips the days.
          */
-        private fun curveHeightFor(heightDp: Float, rows: Int, showDays: Boolean, m: Float): Float {
-            val content = 42f + when {
-                rows <= 2 -> 22f * m + 32f * m
-                else -> (if (rows == 3) 1 else 2) * 32f * m + 7f + 42f * m
-            } + (if (showDays) 38f * m else 0f)
-            return (CURVE_HEIGHT_DP + 0.7f * (heightDp - content)).coerceIn(CURVE_HEIGHT_DP, 52f)
+        private fun curveHeightFor(context: Context, heightDp: Float, rows: Int, showDays: Boolean, m: Float): Float {
+            val line = 10f * m * TEXT_LINE
+            val rain = if (WeatherPrefs.show(context, "rainprob")) line else 0f
+            val wind = if (rows >= 3) maxOf(9f, line) else 0f
+            val hours = 17f + rain + 25f + wind + 2f + line
+            val tileRow = 51f + 9f * m * TEXT_LINE
+            val days = if (showDays) line + 42f + maxOf(9f, line) else 0f
+            val content = 42f + days + when {
+                rows <= 2 -> 28f + hours
+                else -> (if (rows == 3) 1 else 2) * tileRow + 7f + hours
+            }
+            val spare = heightDp / launcherScale(context) - content - CURVE_HEIGHT_DP
+            return (CURVE_HEIGHT_DP + 0.5f * spare).coerceIn(CURVE_HEIGHT_DP, 52f)
+        }
+
+        /**
+         * How much smaller than its layout size the home screen draws a widget. HyperOS shrinks
+         * third-party widgets to about 74% (measured from tile rows and hours on a Xiaomi), so the
+         * layout has that much more height than the launcher reports; other launchers draw 1:1.
+         */
+        private fun launcherScale(context: Context): Float {
+            val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val launcher = context.packageManager.resolveActivity(home, 0)?.activityInfo?.packageName
+            return if (launcher == "com.miui.home") 0.74f else 1f
         }
 
         /**
