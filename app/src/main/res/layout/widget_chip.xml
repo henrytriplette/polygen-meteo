@@ -1,23 +1,22 @@
-<!-- One "icon value" item of the data line; text shrinks to fit narrow widgets. -->
+<!-- One "icon value" item of the data line: wraps its value and takes an even share of the spare
+     width. The code sets one text size for the whole line. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="0dp"
+    android:layout_width="wrap_content"
     android:layout_height="26dp"
     android:layout_weight="1"
+    android:paddingEnd="6dp"
     android:orientation="horizontal"
     android:gravity="center_vertical">
     <ImageView android:id="@+id/chip_icon" android:layout_width="14dp" android:layout_height="14dp" android:layout_marginEnd="3dp" android:contentDescription="@null" />
     <TextView
         android:id="@+id/chip_text"
-        android:layout_width="0dp"
+        android:layout_width="wrap_content"
         android:layout_height="match_parent"
-        android:layout_weight="1"
         android:gravity="center_vertical|start"
         android:maxLines="1"
+        android:ellipsize="end"
         android:fontFamily="monospace"
         android:textColor="#FFFFFFFF"
-        android:includeFontPadding="false"
-        android:autoSizeTextType="uniform"
-        android:autoSizeMinTextSize="8sp"
-        android:autoSizeMaxTextSize="14sp"
-        android:autoSizeStepGranularity="1sp" />
+        android:textSize="13sp"
+        android:includeFontPadding="false" />
 </LinearLayout>
