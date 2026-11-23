@@ -60,7 +60,7 @@ Add it from the launcher's widget list, or with **«aggiungi widget alla home»*
 | 255–325 dp | detail tiles (2 rows) + hours with wind |
 | 325 dp and up | + next five days |
 
-Sections also stretch to fill the available height, so a launcher that reports the wrong size never leaves an empty block. The **↻** (refresh now, about 1–2 s) and **⚙** (settings) buttons are always visible.
+Within each size, the temperature curve grows into the spare height, so a tall widget has no empty bands. On the data line all values share one text size; when they don't fit at a readable size (a narrow widget or a large font size), the last ones are left out. The **↻** (refresh now, about 1–2 s) and **⚙** (settings) buttons are always visible.
 
 ### Refresh and cache
 
