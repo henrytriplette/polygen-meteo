@@ -12,10 +12,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
-import android.text.style.RelativeSizeSpan
+import android.os.Build
+import android.util.Log
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -74,7 +72,8 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         Thread {
             try {
                 WeatherRepository.fetchAndCache(context)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                Log.w(WeatherRefreshWorker.TAG, "direct refresh failed", e)
                 updateAll(context)
                 WeatherRefreshWorker.refreshNow(context)
             } finally {
@@ -89,8 +88,8 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    /** Text colours for the widget theme. */
-    private data class Palette(val fg: Int, val secondary: Int, val icon: Int, val accent: Int, val mute: Int, val line: Int)
+    /** Text colours for the widget theme, and the home screen's text size correction. */
+    private data class Palette(val fg: Int, val secondary: Int, val icon: Int, val accent: Int, val mute: Int, val line: Int, val textScale: Float)
 
     companion object {
         const val ACTION_REFRESH = "it.meteoudine.app.REFRESH"
@@ -102,6 +101,9 @@ class WeatherWidgetProvider : AppWidgetProvider() {
         private const val CURVE_HEIGHT_DP = 14f
         // Line height of a monospace text without font padding, in ems.
         private const val TEXT_LINE = 1.17f
+        private const val HYPEROS_SCALE = 0.74f
+        // Measured: brings text back to its HyperOS 3 size, so the longest tile label fits its column.
+        private const val HYPEROS4_TEXT_SCALE = 0.68f
         // Data-line chip: 14 dp icon, 3 dp after it, 6 dp gap before the next chip.
         private const val CHIP_ICON_DP = 23f
         // Height of the current-temperature read-out on the data line.
@@ -126,19 +128,20 @@ class WeatherWidgetProvider : AppWidgetProvider() {
 
         /**
          * Layout tier from the height the content needs, not from launcher rows: cells are ~72 dp
-         * apart on HyperOS (57, 129, 201, 273, 345 dp) but ~110 dp on the Pixel launcher (103, 224, 336 dp).
+         * apart on HyperOS (57, 129, 201, 273, 345 dp; about 12 dp less from version 4 on) but ~110 dp
+         * on the Pixel launcher (103, 224, 336 dp).
          * 1 = data line, 2 = + hours, 3 = one tile row + hours, 4 = two tile rows + hours, 5 = + days.
          */
         private fun rowsFor(heightDp: Float) = when {
-            heightDp < 125 -> 1
-            heightDp < 190 -> 2
+            heightDp < 110 -> 1
+            heightDp < 185 -> 2
             heightDp < 255 -> 3
             heightDp < 325 -> 4
             else -> 5
         }
 
         /** triplet·design ink: values in --text, labels in --text-dim, the one accent in red. */
-        private fun palette(context: Context) = Ui.tokens(context).let { t -> Palette(t.text, t.textDim, t.textDim, t.accent, t.textMute, t.line) }
+        private fun palette(context: Context) = Ui.tokens(context).let { t -> Palette(t.text, t.textDim, t.textDim, t.accent, t.textMute, t.line, textScale(context)) }
 
         private fun build(context: Context, data: JSONObject?, status: WidgetStatus, widthDp: Float, heightDp: Float): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_weather)
@@ -151,8 +154,9 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_refresh, "setColorFilter", p.icon)
             views.setInt(R.id.widget_settings, "setColorFilter", p.icon)
             views.setTextColor(R.id.widget_updated, p.secondary)
-            views.setTextViewTextSize(R.id.widget_city, TypedValue.COMPLEX_UNIT_SP, 11f * m)
-            views.setTextViewTextSize(R.id.widget_updated, TypedValue.COMPLEX_UNIT_SP, 10f * m)
+            views.setTextViewTextSize(R.id.widget_mark, TypedValue.COMPLEX_UNIT_SP, 11f * m * p.textScale)
+            views.setTextViewTextSize(R.id.widget_city, TypedValue.COMPLEX_UNIT_SP, 11f * m * p.textScale)
+            views.setTextViewTextSize(R.id.widget_updated, TypedValue.COMPLEX_UNIT_SP, 10f * m * p.textScale)
 
             views.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(context, 1101,
                 Intent(context, WeatherWidgetProvider::class.java).setAction(ACTION_REFRESH), pendingFlags()))
@@ -161,23 +165,19 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1103,
                 Intent(context, WeatherActivity::class.java), pendingFlags()))
 
-            // Header: red dot, then "GIO 29 OTT · CITY" in small monospace capitals.
+            // Header: the family's red square, then "GIO 29 OTT · CITY" in small monospace capitals. The
+            // square is its own view: the HyperOS 4 home screen ignores colours set on part of a text.
             val date = LocalDate.now().format(DateTimeFormatter.ofPattern("EEE dd MMM", Locale.ITALIAN)).replace(".", "")
-            views.setTextViewText(R.id.widget_city, SpannableStringBuilder().apply {
-                // The family wordmark: a red square before the mono label.
-                append("■ ")
-                setSpan(ForegroundColorSpan(p.accent), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                val start = length
-                append("$date · ${WeatherPrefs.city(context)}".uppercase(Locale.ITALIAN))
-                setSpan(ForegroundColorSpan(p.secondary), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            })
+            views.setTextColor(R.id.widget_mark, p.accent)
+            views.setTextColor(R.id.widget_city, p.secondary)
+            views.setTextViewText(R.id.widget_city, "$date · ${WeatherPrefs.city(context)}".uppercase(Locale.ITALIAN))
 
             views.removeAllViews(R.id.widget_chips)
             views.removeAllViews(R.id.widget_grid)
             if (data == null) {
                 views.setTextViewText(R.id.widget_updated, when (status) { WidgetStatus.REFRESHING -> "AGGIORNO…"; WidgetStatus.OFFLINE -> "OFFLINE"; else -> "" })
                 views.addView(R.id.widget_chips, chip(context, R.layout.widget_chip, "Nessun dato · tocca ⟳ per scaricare", p.fg).apply {
-                    setTextViewTextSize(R.id.chip_text, TypedValue.COMPLEX_UNIT_SP, 12f * m)
+                    setTextViewTextSize(R.id.chip_text, TypedValue.COMPLEX_UNIT_SP, 12f * m * p.textScale)
                 })
                 listOf(R.id.widget_grid, R.id.widget_divider, R.id.widget_hours, R.id.widget_day_items).forEach { views.setViewVisibility(it, View.GONE) }
                 return views
@@ -227,7 +227,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             val wind = if (rows >= 3) maxOf(9f, line) else 0f
             val hours = 17f + rain + 25f + wind + 2f + line
             val tileRow = 51f + 9f * m * TEXT_LINE
-            val days = if (showDays) line + 42f + maxOf(9f, line) else 0f
+            val days = if (showDays) line + 46f + maxOf(9f, line) else 0f
             val content = 42f + days + when {
                 rows <= 2 -> 28f + hours
                 else -> (if (rows == 3) 1 else 2) * tileRow + 7f + hours
@@ -241,11 +241,22 @@ class WeatherWidgetProvider : AppWidgetProvider() {
          * third-party widgets to about 74% (measured from tile rows and hours on a Xiaomi), so the
          * layout has that much more height than the launcher reports; other launchers draw 1:1.
          */
-        private fun launcherScale(context: Context): Float {
+        private fun launcherScale(context: Context) = if (onHyperOsHome(context)) HYPEROS_SCALE else 1f
+
+        /**
+         * The HyperOS 4 home screen still shrinks every dp size but draws text at full size, so it
+         * comes out about 1.4 times too large for the rest; earlier versions shrink both.
+         */
+        private fun textScale(context: Context) = if (onHyperOsHome(context) && hyperOsVersion() >= 4) HYPEROS4_TEXT_SCALE else 1f
+
+        private fun onHyperOsHome(context: Context): Boolean {
             val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-            val launcher = context.packageManager.resolveActivity(home, 0)?.activityInfo?.packageName
-            return if (launcher == "com.miui.home") 0.74f else 1f
+            return context.packageManager.resolveActivity(home, 0)?.activityInfo?.packageName == "com.miui.home"
         }
+
+        /** HyperOS builds are numbered like "OS4.0.8.0.XOAEUXM"; 0 on any other system. */
+        private fun hyperOsVersion() =
+            Regex("^OS(\\d+)").find(Build.VERSION.INCREMENTAL)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
         /**
          * Data line: current icon and temperature, then the first values of the user's detail list.
@@ -279,7 +290,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             }
             metrics.forEach { metric ->
                 val item = chip(context, R.layout.widget_chip, metricValue(metric), p.fg)
-                item.setTextViewTextSize(R.id.chip_text, TypedValue.COMPLEX_UNIT_SP, textSp.coerceAtLeast(minSp))
+                item.setTextViewTextSize(R.id.chip_text, TypedValue.COMPLEX_UNIT_SP, textSp.coerceAtLeast(minSp) * p.textScale)
                 item.setImageViewResource(R.id.chip_icon, metric.icon)
                 // AQI and UV colour their icon by category.
                 item.setInt(R.id.chip_icon, "setColorFilter", metric.color ?: p.secondary)
@@ -324,7 +335,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                     tile.setTextViewText(R.id.tile_label, label.uppercase(Locale.ITALIAN))
                     tile.setImageViewBitmap(R.id.tile_value, value)
                     tile.setTextColor(R.id.tile_label, p.mute)
-                    tile.setTextViewTextSize(R.id.tile_label, TypedValue.COMPLEX_UNIT_SP, 9f * m)
+                    tile.setTextViewTextSize(R.id.tile_label, TypedValue.COMPLEX_UNIT_SP, 9f * m * p.textScale)
                     row.addView(R.id.tile_row, tile)
                 }
                 // Keep the columns aligned when the last row is short.
@@ -383,7 +394,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                 // Nothing-style red marks the current hour.
                 item.setTextColor(R.id.item_time, if (n == 0) p.accent else p.secondary)
                 listOf(R.id.item_rain to 10f, R.id.item_wind to 10f, R.id.item_time to 10f).forEach { (viewId, size) ->
-                    item.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, size * m)
+                    item.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, size * m * p.textScale)
                 }
                 views.addView(R.id.widget_hour_items, item)
             }
@@ -398,7 +409,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
 
         /**
          * Smooth line through the temperatures, one point at the centre of each hour column,
-         * scaled to the day's range. Drawn at the column area's width so fitXY barely stretches it;
+         * scaled to their range and centred when that is under a degree. Drawn at the column area's width so fitXY barely stretches it;
          * the view wraps the bitmap's height, so [heightDp] is the curve's height on screen.
          */
         private fun curveBitmap(context: Context, temps: List<Double>, widthDp: Float, heightDp: Float, color: Int): Bitmap {
@@ -410,10 +421,11 @@ class WeatherWidgetProvider : AppWidgetProvider() {
             val lo = finite.min()
             val hi = finite.max()
             val span = maxOf(hi - lo, 1.0)
+            val mid = (hi + lo) / 2
             val pad = 2.5f * density
             val points = temps.mapIndexedNotNull { i, t ->
                 if (!t.isFinite()) null
-                else Pair((i + 0.5f) * w / temps.size, pad + (h - 2 * pad) * ((hi - t) / span).toFloat())
+                else Pair((i + 0.5f) * w / temps.size, pad + (h - 2 * pad) * (0.5 + (mid - t) / span).toFloat())
             }
             val path = Path().apply {
                 moveTo(points[0].first, points[0].second)
@@ -454,7 +466,7 @@ class WeatherWidgetProvider : AppWidgetProvider() {
                 item.setTextColor(R.id.item_day, if (i == 0) p.accent else p.secondary)
                 item.setTextColor(R.id.item_wind, p.secondary)
                 listOf(R.id.item_day to 10f, R.id.item_wind to 10f).forEach { (viewId, size) ->
-                    item.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, size * m)
+                    item.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, size * m * p.textScale)
                 }
                 views.addView(R.id.widget_day_items, item)
             }
