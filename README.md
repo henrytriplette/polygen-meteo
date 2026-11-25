@@ -54,9 +54,9 @@ Add it from the launcher's widget list, or with **«aggiungi widget alla home»*
 
 | Height | Content |
 | --- | --- |
-| under 125 dp | header and data line (current temperature + values) |
-| 125–190 dp | + hours with temperature curve and rain |
-| 190–255 dp | detail tiles (1 row) + hours with wind |
+| under 110 dp | header and data line (current temperature + values) |
+| 110–185 dp | + hours with temperature curve and rain |
+| 185–255 dp | detail tiles (1 row) + hours with wind |
 | 255–325 dp | detail tiles (2 rows) + hours with wind |
 | 325 dp and up | + next five days |
 
@@ -64,7 +64,7 @@ Within each size, the temperature curve grows into the spare height, so a tall w
 
 ### Refresh and cache
 
-- Hourly refresh through WorkManager, plus an hourly widget wake-up that downloads directly when the data is more than 50 minutes old (useful where the system holds back background jobs).
+- Hourly refresh through WorkManager, plus an hourly widget wake-up that downloads directly when the data is more than 30 minutes old (useful where the system holds back background jobs).
 - The last good response is saved to a file: the widget and the app keep showing the weather without a network, with the time of the last update. That time turns **red** when the data is more than 2 hours old; without a network, ↻ shows `OFFLINE`.
 - On **Xiaomi / HyperOS** phones, turn on both «consenti aggiornamenti in background» (allow background updates) and «avvio automatico» (autostart) in ⚙, or the system blocks the hourly refresh.
 

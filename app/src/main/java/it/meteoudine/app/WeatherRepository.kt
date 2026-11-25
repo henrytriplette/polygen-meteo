@@ -188,10 +188,10 @@ object WeatherRepository {
         } catch (_: Exception) { null }
     }
 
-    /** True when there is no cache for this place or it is older than ~50 minutes. */
+    /** True when there is no cache for this place or it is older than ~30 minutes. */
     fun isStale(context: Context): Boolean {
         val fetched = cached(context)?.optLong("fetched_at", 0L) ?: return true
-        return System.currentTimeMillis() - fetched > 50 * 60 * 1000L
+        return System.currentTimeMillis() - fetched > 30 * 60 * 1000L
     }
 
     /** Snow line in metres at [index]: forecast snowfall height, else the freezing level. */
